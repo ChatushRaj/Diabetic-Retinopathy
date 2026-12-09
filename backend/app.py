@@ -9,7 +9,9 @@ import os
 import sqlite3
 import time
 import uuid
+from collections import defaultdict, deque
 from functools import wraps
+from threading import Lock
 
 import numpy as np
 from dotenv import load_dotenv
@@ -50,6 +52,8 @@ app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = MAX_UPLOAD_BYTES
 CORS(app, resources={r"/api/*": {"origins": FRONTEND_ORIGIN}})
 signer = URLSafeTimedSerializer(SECRET_KEY, salt="retina-auth")
+if len(SECRET_KEY) < 32:
+    raise SystemExit("SECRET_KEY is too short. Use at least 32 random characters.")
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 
 # ---------------------------------------------------------------- model
@@ -66,6 +70,40 @@ else:
     model_error = f"Model file not found at {MODEL_PATH}. See training/README.md."
 if model_error:
     print("WARNING:", model_error, "- prediction requests will return HTTP 503.")
+
+
+@app.after_request
+def security_headers(response):
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "no-referrer")
+    response.headers.setdefault("Cross-Origin-Resource-Policy", "cross-origin")
+    if request.path.startswith("/api/") and not request.path.endswith("/image"):
+        response.headers.setdefault("Cache-Control", "no-store")
+    return response
+
+
+_hits = defaultdict(deque)
+_hits_lock = Lock()
+
+
+def rate_limited(limit, window):
+    """Allow `limit` requests per `window` seconds per client IP (in-memory, single process)."""
+    def decorator(view):
+        @wraps(view)
+        def wrapper(*args, **kwargs):
+            key = (view.__name__, request.remote_addr)
+            now = time.time()
+            with _hits_lock:
+                q = _hits[key]
+                while q and q[0] <= now - window:
+                    q.popleft()
+                if len(q) >= limit:
+                    return jsonify(error="Too many attempts. Please wait a minute and try again."), 429
+                q.append(now)
+            return view(*args, **kwargs)
+        return wrapper
+    return decorator
 
 
 def preprocess(image_bytes):
@@ -120,6 +158,8 @@ init_db()
 
 
 # ---------------------------------------------------------------- auth
+_DUMMY_HASH = generate_password_hash(uuid.uuid4().hex)
+
 def issue_token(user_id):
     return signer.dumps({"uid": user_id})
 
@@ -144,6 +184,7 @@ def login_required(view):
 
 
 @app.post("/api/auth/signup")
+@rate_limited(5, 60)
 def signup():
     body = request.get_json(silent=True) or {}
     name = (body.get("name") or "").strip()
@@ -152,6 +193,8 @@ def signup():
     role = body.get("role") or "clinician"
     if not name or "@" not in email:
         return jsonify(error="Enter your name and a valid email."), 400
+    if len(name) > 100 or len(email) > 254 or len(password) > 200:
+        return jsonify(error="One of the fields is too long."), 400
     if len(password) < 8:
         return jsonify(error="Password must be at least 8 characters."), 400
     if role not in ("clinician", "researcher"):
@@ -168,11 +211,14 @@ def signup():
 
 
 @app.post("/api/auth/login")
+@rate_limited(10, 60)
 def login():
     body = request.get_json(silent=True) or {}
     email = (body.get("email") or "").strip().lower()
     row = db().execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
-    if row is None or not check_password_hash(row["password_hash"], body.get("password") or ""):
+    # Check a hash even for unknown emails so response time does not reveal which accounts exist.
+    stored = row["password_hash"] if row else _DUMMY_HASH
+    if not check_password_hash(stored, body.get("password") or "") or row is None:
         return jsonify(error="Incorrect email or password."), 401
     user = {k: row[k] for k in ("id", "name", "email", "role")}
     return jsonify(token=issue_token(user["id"]), user=user)
@@ -198,6 +244,7 @@ def scan_json(row):
 
 @app.post("/api/scans")
 @login_required
+@rate_limited(30, 60)
 def create_scan():
     if model is None:
         return jsonify(error=model_error), 503
@@ -206,14 +253,16 @@ def create_scan():
         return jsonify(error="Attach an OCT image in the 'image' field."), 400
     raw = file.read()
     try:
+        fmt = Image.open(io.BytesIO(raw)).format
+        if fmt not in ("JPEG", "PNG"):
+            return jsonify(error="Only JPG and PNG images are accepted."), 400
         x = preprocess(raw)
     except (UnidentifiedImageError, OSError):
         return jsonify(error="The file is not a readable image."), 400
     probs = model.predict(x, verbose=0)[0].astype(float).tolist()
     best = int(np.argmax(probs))
     scan_id = uuid.uuid4().hex[:12]
-    ext = os.path.splitext(file.filename)[1].lower() or ".jpg"
-    stored = f"{scan_id}{ext if ext in ('.jpg', '.jpeg', '.png') else '.jpg'}"
+    stored = f"{scan_id}{'.png' if fmt == 'PNG' else '.jpg'}"
     with open(os.path.join(UPLOAD_DIR, stored), "wb") as fh:
         fh.write(raw)
     db().execute(

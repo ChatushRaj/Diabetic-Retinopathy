@@ -8,6 +8,7 @@
 [![TensorFlow](https://img.shields.io/badge/TensorFlow-Keras%203-FF6F00?logo=tensorflow&logoColor=white)](#)
 [![Flask](https://img.shields.io/badge/Flask-000000?logo=flask&logoColor=white)](#)
 [![Next.js](https://img.shields.io/badge/Next.js-15-000000?logo=nextdotjs&logoColor=white)](#)
+[![CI](https://github.com/ChatushRaj/Diabetic-Retinopathy/actions/workflows/ci.yml/badge.svg)](https://github.com/ChatushRaj/Diabetic-Retinopathy/actions/workflows/ci.yml)
 [![License: All rights reserved](https://img.shields.io/badge/License-All%20rights%20reserved-red.svg)](LICENSE)
 
 📄 *Based on our paper at **IEEE ICDICI 2025***
@@ -78,6 +79,12 @@ flowchart LR
 - **History:** every scan is stored per user and can be reopened with its image.
 - **Model performance:** the dashboard shows the real test-set metrics, confusion matrix and training curves from the saved evaluation.
 - **Fails loudly:** without a model file the API still starts, but `/api/health` reports `missing_model` and analysis requests return HTTP 503 instead of made-up results.
+- **Security:** salted password hashes, expiring signed tokens, rate-limited login, per-user access checks, JPEG/PNG-only uploads and security headers. See [SECURITY.md](SECURITY.md) for the full list and known limitations.
+
+## Quality
+
+- 11 API tests ([`backend/tests`](backend/tests)) cover sign-up and login, rate limiting, access between users, upload validation, the no-model case and a real prediction on a held-out DME scan.
+- [CI](.github/workflows/ci.yml) runs the tests, type-checks and builds the web app, and audits both Python and npm dependencies on every push; Dependabot proposes updates weekly.
 
 ## Getting started
 
@@ -123,6 +130,7 @@ Diabetic-Retinopathy/
 │   ├── app.py               Flask API: auth, analysis, history, metrics
 │   ├── model/               oct_mobilenetv2.keras + results.json
 │   └── requirements.txt
+├── backend/tests/           API tests (pytest)
 ├── training/                Training notebook and the run's results
 ├── samples/                 12 held-out OCT test scans
 └── docs/                    Walkthrough video and figures
@@ -143,3 +151,5 @@ This is a research prototype for decision support. It is not a medical device, a
 ## License
 
 Copyright © 2025–2026 Chatush Raj Thotamsetty and A. S. D. S. Rao. All rights reserved. See [LICENSE](LICENSE).
+
+[Security policy](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Changelog](CHANGELOG.md)
