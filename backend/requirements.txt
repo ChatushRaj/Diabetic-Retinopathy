@@ -3,5 +3,5 @@ flask-cors>=4.0
 python-dotenv>=1.0
 itsdangerous>=2.1
 numpy>=1.26
-pillow>=10.0
+pillow>=13.0.0
 tensorflow>=2.15
