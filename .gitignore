@@ -21,4 +21,4 @@ __pycache__/
 # model files: only the shipped one is tracked
 *.h5
 *.keras
-!backend/model/oct_mobilenetv2.h5
+!backend/model/oct_mobilenetv2.keras

@@ -1,0 +1,29 @@
+Copyright (c) 2025-2026 Chatush Raj Thotamsetty and A. S. D. S. Rao. All rights reserved.
+
+This repository and all of its contents - including source code, documentation,
+models, trained weights, diagrams, screenshots and other materials (together,
+"the Software") - are the property of the copyright holders.
+
+The Software is made publicly visible for viewing and evaluation only, for
+example by recruiters, employers and academic reviewers.
+
+No licence is granted. Without prior written permission from the copyright
+holders, you may not use, copy, modify, merge, publish, distribute, sublicense,
+sell, or create derivative works from the Software, in whole or in part, and you
+may not submit it, or any part of it, as your own work.
+
+Viewing the repository on GitHub, and the limited forking within GitHub that
+GitHub's Terms of Service require, do not grant any of the rights above.
+
+Third-party components included in this repository (if any) remain under
+their own licences, as noted in the README.
+
+To request permission, contact: chatushraj@gmail.com
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED. IN NO EVENT SHALL THE COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM,
+DAMAGES OR OTHER LIABILITY ARISING FROM THE SOFTWARE OR ITS USE.
+
+
+The OCT images in samples/ come from the Kermany OCT2017 dataset (CC BY 4.0) and
+remain under that licence.

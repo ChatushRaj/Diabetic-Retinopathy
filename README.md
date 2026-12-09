@@ -1,201 +1,145 @@
-🩺 Diabetic Retinopathy Detection – Full-Stack Web Application
+<div align="center">
 
-A full-stack medical image analysis platform designed to assist in the early detection of Diabetic Retinopathy from retinal images.
-The system integrates a modern web frontend, RESTful backend APIs, and a machine learning inference pipeline to deliver predictions through a user-friendly interface.
+# 👁️ RetinaScan OCT: Diabetic Retinopathy and Retinal Disease Screening
 
-📌 This project is based on an IEEE-published research work and has been engineered into a production-style web application.
+**MobileNetV2 classification of retinal OCT scans into choroidal neovascularization, diabetic macular edema, drusen and normal, served through a Flask API and a Next.js clinical dashboard.**
 
-🚀 Project Overview
+[![Python](https://img.shields.io/badge/Python-3.10+-3776AB?logo=python&logoColor=white)](#)
+[![TensorFlow](https://img.shields.io/badge/TensorFlow-Keras%203-FF6F00?logo=tensorflow&logoColor=white)](#)
+[![Flask](https://img.shields.io/badge/Flask-000000?logo=flask&logoColor=white)](#)
+[![Next.js](https://img.shields.io/badge/Next.js-15-000000?logo=nextdotjs&logoColor=white)](#)
+[![License: All rights reserved](https://img.shields.io/badge/License-All%20rights%20reserved-red.svg)](LICENSE)
 
-Diabetic Retinopathy (DR) is a diabetes-related eye disease that can lead to vision loss if not detected early.
-This application allows users (e.g., clinicians or researchers) to:
+📄 *Based on our paper at **IEEE ICDICI 2025***
 
-Upload retinal images
+</div>
 
-Send images securely to a backend service
+---
 
-Perform automated analysis using a trained deep learning model
+## ▶ Walkthrough video (1 min 30 s)
 
-View prediction results through a web dashboard
+[![Walkthrough: a clinician uploads an OCT scan and gets a diabetic macular edema finding](docs/images/walkthrough-poster.jpg)](docs/walkthrough.mp4)
 
-The focus of this project is end-to-end system design, covering:
+[Watch the walkthrough](docs/walkthrough.mp4), recorded from the running app with the included model. A clinician creates an account and analyses three held-out test scans (diabetic macular edema, normal and drusen, each classified correctly), then opens the scan history and the model's test-set performance.
 
-Frontend → Backend → ML inference integration
+## Overview
 
-API-driven architecture
+Diabetic macular edema (DME) is the most common cause of vision loss in diabetic retinopathy, and optical coherence tomography (OCT) is how it is diagnosed. This project classifies a single OCT B-scan into one of four categories and tells the clinician what the finding means:
 
-Clean separation of concerns
+| Class | Meaning | Suggested action |
+|---|---|---|
+| **CNV** | Choroidal neovascularization (wet AMD) | Urgent referral |
+| **DME** | Diabetic macular edema | Urgent referral |
+| **DRUSEN** | Drusen (early AMD) | Routine follow-up |
+| **NORMAL** | Healthy retina | None |
 
-Scalable and maintainable code structure
+## Results
 
-🧠 System Architecture
-Frontend (Next.js / React)
-        |
-        |  HTTP Requests (JSON / Image Upload)
-        v
-Backend API (Python + Flask)
-        |
-        |  Preprocessing & Inference Call
-        v
-ML Inference Layer (CNN Model)
-        |
-        v
-Prediction Response → Frontend UI
+Trained on the [Kermany OCT2017 dataset](https://data.mendeley.com/datasets/rscbjbr9sj) (83,484 training scans) and evaluated on its separate test set of 968 scans from patients not seen in training:
 
-🖥️ Application Flow
+| Metric | Value |
+|---|:---:|
+| Test accuracy | **99.17 %** (960 / 968) |
+| Macro F1 | 0.992 |
+| ROC AUC (one-vs-rest) | 0.9995 – 1.0000 for every class |
 
-User Interaction
+| Class | Precision | Recall |
+|---|:---:|:---:|
+| CNV | 100.0 % | 98.8 % |
+| DME | 98.8 % | 99.2 % |
+| DRUSEN | 99.6 % | 99.2 % |
+| NORMAL | 98.4 % | 99.6 % |
 
-User logs in / accesses the dashboard
+<p align="center">
+  <img src="docs/images/training-results.png" alt="Loss and accuracy curves over 10 epochs and the test-set confusion matrix with 8 errors out of 968" width="900">
+</p>
 
-Uploads a retinal image via the web interface
+Validation accuracy (92.4 %, measured on 10 % of the training scans) is lower than test accuracy. That is expected for this dataset: the official test set was curated separately and is cleaner than the training split. All 8 test errors are between neighbouring findings (3 CNV read as DME, 2 DME and 2 drusen read as normal, 1 normal read as drusen). The exact run is in [`training/runs/2026-12-kaggle/results.json`](training/runs/2026-12-kaggle/results.json).
 
-Frontend Handling
+## Model and training
 
-Image and metadata are sent to the backend using REST APIs
+- **Backbone:** MobileNetV2 pre-trained on ImageNet, 224 × 224 input, with a global-average-pool, dropout 0.3 and a 4-way softmax head. The preprocessing is part of the saved model, so the API passes raw pixels.
+- **Schedule:** 3 epochs training only the new head (Adam, lr 1e-3), then 7 epochs fine-tuning the top layers of MobileNetV2 (lr 1e-4, reduce-on-plateau). The best epoch by validation accuracy is kept.
+- **Imbalance:** CNV has 4.3 × more training scans than drusen, so the loss uses inverse-frequency class weights.
+- **Augmentation:** horizontal flip, small rotation, zoom and contrast changes.
+- **Reproduce:** [`training/train_oct_mobilenetv2.ipynb`](training/train_oct_mobilenetv2.ipynb) runs as-is on Kaggle with the `paultimothymooney/kermany2018` dataset attached and a GPU (about 95 minutes on a T4).
 
-Input validation is performed before submission
+## Application
 
-Backend Processing
+```mermaid
+flowchart LR
+    W[Next.js dashboard] -- REST + signed token --> API
+    API[Flask API] --> DB[(SQLite<br/>accounts and scan history)]
+    API --> ML[TensorFlow<br/>MobileNetV2]
+```
 
-Flask API receives the image
+- **Accounts:** sign-up and login with hashed passwords (Werkzeug) and signed, expiring tokens; roles for clinicians and researchers.
+- **Analysis:** upload a JPG or PNG OCT scan, optionally with a patient reference, and get the finding, its confidence, the probability of every class and the suggested action.
+- **History:** every scan is stored per user and can be reopened with its image.
+- **Model performance:** the dashboard shows the real test-set metrics, confusion matrix and training curves from the saved evaluation.
+- **Fails loudly:** without a model file the API still starts, but `/api/health` reports `missing_model` and analysis requests return HTTP 503 instead of made-up results.
 
-Image preprocessing (resize, normalization, formatting)
+## Getting started
 
-Request routed to the ML inference module
+Prerequisites: Python 3.10+, Node.js 18+. The trained model is included (`backend/model/oct_mobilenetv2.keras`, 25 MB).
 
-Model Inference
+### 1 · Backend
 
-CNN model predicts the disease stage
+```bash
+cd backend
+python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+cp .env.example .env                                    # then set SECRET_KEY to a long random string
+python app.py                                           # → http://127.0.0.1:5000
+```
 
-Prediction result is returned to the backend
+### 2 · Web app
 
-Response & Visualization
+```bash
+npm install
+npm run dev                                             # → http://localhost:3000
+```
 
-Backend sends structured JSON response
+The web app calls `http://127.0.0.1:5000` by default; set `NEXT_PUBLIC_API_URL` to use another address. Create an account, then try the held-out test scans in [`samples/`](samples/) (three per class; the model classifies all 12 correctly).
 
-Frontend displays prediction and performance metrics
+### API
 
-🛠️ Tech Stack
-Frontend
+| Method | Path | Purpose |
+|---|---|---|
+| `POST` | `/api/auth/signup`, `/api/auth/login` | Create an account or sign in; returns a token |
+| `POST` | `/api/scans` | Analyse an OCT image (`image` field, optional `patientRef`) |
+| `GET` | `/api/scans`, `/api/scans/<id>` | Scan history and a single result |
+| `GET` | `/api/metrics` | Test-set evaluation of the deployed model |
+| `GET` | `/api/health` | Server and model status |
 
-Next.js
+## Project structure
 
-React
-
-TypeScript
-
-Tailwind CSS
-
-Component-based UI architecture
-
-Backend
-
-Python
-
-Flask
-
-RESTful APIs
-
-Request handling & validation
-
-Error handling and response management
-
-Machine Learning
-
-TensorFlow / Keras
-
-Convolutional Neural Networks (CNN)
-
-Image preprocessing using NumPy / OpenCV
-
-Tools & Practices
-
-Git & GitHub
-
-Modular project structure
-
-Environment isolation (venv – excluded from repo)
-
-Clean .gitignore usage
-
-📂 Project Structure
-Diabetic-retinopathy-final/
-│
-├── app/                    # Frontend pages (Next.js)
-├── components/             # Reusable UI components
+```
+Diabetic-Retinopathy/
+├── app/                     Next.js pages: landing, login, signup, dashboard, upload, results, performance
+├── components/              Auth forms, dashboard layout, upload form, results view, UI kit
+├── lib/api.ts               Typed client for the Flask API and session handling
 ├── backend/
-│   ├── app.py              # Flask application entry point
-│   ├── api/                # API route handlers
-│   ├── services/           # Business logic & inference services
-│   └── utils/              # Helper functions
-│
-├── .gitignore
-├── package.json
-├── tsconfig.json
-└── README.md
+│   ├── app.py               Flask API: auth, analysis, history, metrics
+│   ├── model/               oct_mobilenetv2.keras + results.json
+│   └── requirements.txt
+├── training/                Training notebook and the run's results
+├── samples/                 12 held-out OCT test scans
+└── docs/                    Walkthrough video and figures
+```
 
-⚠️ About Model Files
+## Publication and authors
 
-Trained model files (.h5, .pkl, etc.) are intentionally not included in this repository.
+U. Sakthi, T. C. Raj, A. S. D. S. Rao, "Prediction and Classification of Diabetic Retinopathy by Optical Coherence Tomography Images," *2025 International Conference on Data Intelligence and Cognitive Informatics (ICDICI)*, pp. 840–845, 2025. [doi:10.1109/ICDICI66477.2025.11135394](https://doi.org/10.1109/ICDICI66477.2025.11135394)
 
-Why?
+The original web application was started by A. S. D. S. Rao ([@Appajisdsrao](https://github.com/Appajisdsrao)); his commits are kept in this repository's history. This version adds the trained model, the working analysis pipeline and accounts, and replaces the placeholder results.
 
-Trained models are large binary artifacts
+Dataset: Kermany D, Goldbaum M, Cai W et al. Identifying Medical Diagnoses and Treatable Diseases by Image-Based Deep Learning. *Cell* 172(5):1122–1131, 2018 (CC BY 4.0).
 
-GitHub is intended for source code, not large binaries
+## Disclaimer
 
-In real-world systems, models are stored in:
+This is a research prototype for decision support. It is not a medical device, and every finding must be confirmed by a qualified ophthalmologist.
 
-Object storage (S3, GCS)
+## License
 
-Model registries
-
-Secure internal servers
-
-What IS included:
-
-Complete model loading logic
-
-Inference pipeline integration
-
-API flow demonstrating how models are used in production
-
-📌 Model files can be shared separately upon request.
-
-📄 Research Background
-
-This project is derived from an IEEE-published research paper focused on automated detection of Diabetic Retinopathy using deep learning techniques.
-The academic work has been extended into a real-world usable software system.
-
-🎯 Key Highlights
-
-Full-stack system, not just an ML notebook
-
-Clear API-driven design
-
-Production-oriented project structure
-
-Strong focus on software engineering + ML integration
-
-Recruiter-friendly and scalable codebase
-
-🧪 Future Enhancements
-
-Role-based authentication (Doctor / Admin)
-
-Cloud deployment (AWS / GCP)
-
-Model versioning and monitoring
-
-Database integration for report storage
-
-Real-time analytics dashboard
-
-👤 Author
-
-Appaji Sree Dharma Shasta Rao
-B.Tech – Computer Science (AI & ML)
-SRM Institute of Science and Technology
-
-📌 IEEE Published Author
+Copyright © 2025–2026 Chatush Raj Thotamsetty and A. S. D. S. Rao. All rights reserved. See [LICENSE](LICENSE).

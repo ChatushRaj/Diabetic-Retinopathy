@@ -18,7 +18,7 @@ export default function SignupPage() {
         <Card>
           <CardHeader>
             <CardTitle className="text-2xl">Create Account</CardTitle>
-            <CardDescription>Sign up to access the retinal blindness detection system</CardDescription>
+            <CardDescription>Sign up to analyse OCT scans and keep a history of results</CardDescription>
           </CardHeader>
           <CardContent>
             <SignupForm />

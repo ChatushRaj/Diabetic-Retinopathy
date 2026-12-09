@@ -22,7 +22,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 load_dotenv(os.path.join(BASE_DIR, ".env"))
 
-MODEL_PATH = os.environ.get("MODEL_PATH", os.path.join(BASE_DIR, "model", "oct_mobilenetv2.h5"))
+MODEL_PATH = os.environ.get("MODEL_PATH", os.path.join(BASE_DIR, "model", "oct_mobilenetv2.keras"))
 RESULTS_PATH = os.environ.get("RESULTS_PATH", os.path.join(BASE_DIR, "model", "results.json"))
 DB_PATH = os.environ.get("DB_PATH", os.path.join(BASE_DIR, "retina.db"))
 UPLOAD_DIR = os.environ.get("UPLOAD_DIR", os.path.join(BASE_DIR, "uploads"))
