@@ -12,15 +12,15 @@ export default function Home() {
             <Eye className="h-12 w-12 text-primary" />
           </div>
         </div>
-        <h1 className="mb-2 text-4xl font-bold tracking-tight text-gray-900">Retinal Blindness Detection</h1>
+        <h1 className="mb-2 text-4xl font-bold tracking-tight text-gray-900">RetinaScan OCT</h1>
         <p className="mb-8 text-gray-600">
-          Advanced AI-powered tool for early detection and classification of retinal blindness severity
+          Deep-learning screening of retinal OCT scans for diabetic macular edema, choroidal neovascularization and drusen
         </p>
 
         <Card>
           <CardHeader>
             <CardTitle>Welcome</CardTitle>
-            <CardDescription>Sign in to access the retinal blindness detection system</CardDescription>
+            <CardDescription>Sign in to analyse scans and review results</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
             <Link href="/login" className="w-full">
@@ -33,7 +33,7 @@ export default function Home() {
             </Link>
           </CardContent>
           <CardFooter className="text-xs text-muted-foreground">
-            Secure, accurate, and efficient retinal analysis
+            Research prototype — decision support only, not a medical device
           </CardFooter>
         </Card>
       </div>

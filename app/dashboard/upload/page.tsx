@@ -7,14 +7,14 @@ export default function UploadPage() {
     <DashboardLayout>
       <div className="space-y-6">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Upload Retinal Scan</h1>
-          <p className="text-muted-foreground">Upload a retinal image for analysis and detection</p>
+          <h1 className="text-3xl font-bold tracking-tight">Analyse an OCT scan</h1>
+          <p className="text-muted-foreground">Upload a retinal OCT B-scan to screen for CNV, diabetic macular edema and drusen</p>
         </div>
 
         <Card>
           <CardHeader>
             <CardTitle>Upload Image</CardTitle>
-            <CardDescription>Select a retinal scan image (JPG or PNG) from your device</CardDescription>
+            <CardDescription>Select an OCT B-scan (JPG or PNG) from your device</CardDescription>
           </CardHeader>
           <CardContent>
             <UploadForm />
@@ -28,12 +28,11 @@ export default function UploadPage() {
           </CardHeader>
           <CardContent>
             <ul className="list-inside list-disc space-y-2 text-sm">
-              <li>Use high-resolution retinal images for better accuracy</li>
-              <li>Ensure the image is properly focused and well-lit</li>
-              <li>The retina should be clearly visible in the center of the image</li>
-              <li>Avoid images with artifacts, reflections, or blurriness</li>
-              <li>Supported formats: JPG and PNG</li>
-              <li>Maximum file size: 10MB</li>
+              <li>Use a single foveal-centred OCT B-scan (Spectralis-style greyscale cross-section)</li>
+              <li>Colour fundus photos are not supported: the model was trained on OCT only</li>
+              <li>Crop out device overlays and patient names before uploading</li>
+              <li>Supported formats: JPG and PNG, up to 10 MB</li>
+              <li>Results support, not replace, an ophthalmologist&apos;s reading</li>
             </ul>
           </CardContent>
         </Card>

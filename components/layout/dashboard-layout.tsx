@@ -2,7 +2,8 @@
 
 import type React from "react"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
+import { clearSession, getToken, getUser, type User as SessionUser } from "@/lib/api"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
@@ -18,9 +19,18 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
   const pathname = usePathname()
   const router = useRouter()
   const { toast } = useToast()
+  const [user, setUser] = useState<SessionUser | null>(null)
+
+  useEffect(() => {
+    if (!getToken()) {
+      router.replace("/login")
+      return
+    }
+    setUser(getUser())
+  }, [router])
 
   const handleLogout = () => {
-    // In a real app, call logout API endpoint
+    clearSession()
     toast({
       title: "Logged out",
       description: "You have been successfully logged out.",
@@ -31,8 +41,8 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
   const navigation = [
     { name: "Dashboard", href: "/dashboard", icon: Home },
     { name: "Upload Scan", href: "/dashboard/upload", icon: Upload },
-    { name: "Results", href: "/dashboard/results", icon: Eye },
-    { name: "Performance", href: "/dashboard/performance", icon: BarChart3 },
+    { name: "Scan history", href: "/dashboard/results", icon: Eye },
+    { name: "Model performance", href: "/dashboard/performance", icon: BarChart3 },
   ]
 
   return (
@@ -53,7 +63,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
           <div className="flex items-center justify-between border-b px-4 py-5">
             <div className="flex items-center space-x-2">
               <Eye className="h-6 w-6 text-primary" />
-              <span className="text-lg font-semibold">Retinal AI</span>
+              <span className="text-lg font-semibold">RetinaScan OCT</span>
             </div>
             <button
               className="rounded-md p-1 text-gray-500 hover:bg-gray-100 hover:text-gray-600 md:hidden"
@@ -92,8 +102,8 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
                 <User className="h-4 w-4 text-gray-600" />
               </div>
               <div className="ml-3">
-                <p className="text-sm font-medium text-gray-700">Dr. John Doe</p>
-                <p className="text-xs text-gray-500">Administrator</p>
+                <p className="text-sm font-medium text-gray-700">{user?.name ?? "…"}</p>
+                <p className="text-xs capitalize text-gray-500">{user?.role ?? ""}</p>
               </div>
             </div>
             <Button variant="outline" className="mt-4 w-full justify-start" onClick={handleLogout}>
@@ -116,7 +126,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
               <Menu className="h-6 w-6" />
             </button>
             <div className="flex items-center">
-              <span className="text-lg font-semibold md:hidden">Retinal AI</span>
+              <span className="text-lg font-semibold md:hidden">RetinaScan OCT</span>
             </div>
             <div className="flex items-center">{/* Header actions can go here */}</div>
           </div>

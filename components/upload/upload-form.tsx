@@ -8,13 +8,16 @@ import { Button } from "@/components/ui/button"
 import { useToast } from "@/components/ui/use-toast"
 import { AlertCircle, FileImage, Loader2, Upload } from "lucide-react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import Image from "next/image"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { api } from "@/lib/api"
 
 export default function UploadForm() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
   const [preview, setPreview] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState("")
+  const [patientRef, setPatientRef] = useState("")
   const fileInputRef = useRef<HTMLInputElement>(null)
   const router = useRouter()
   const { toast } = useToast()
@@ -31,7 +34,7 @@ export default function UploadForm() {
 
     // Check file type
     if (!file.type.match("image/jpeg") && !file.type.match("image/png")) {
-      setError("Please select a JPG or PNG image")
+      setError("Please select a JPG or PNG OCT image")
       setSelectedFile(null)
       setPreview(null)
       return
@@ -57,55 +60,21 @@ export default function UploadForm() {
 
   const handleUpload = async (e: React.FormEvent) => {
     e.preventDefault()
-  
     if (!selectedFile) {
-      setError("Please select an image to upload")
+      setError("Please select an OCT image to analyse")
       return
     }
-  
     setIsLoading(true)
     setError("")
-  
     try {
-      const formData = new FormData()
-      formData.append("image", selectedFile)
-  
-      // 🔍 Send image to Flask backend
-      const response = await fetch("http://127.0.0.1:5000/predict", {
-        method: "POST",
-        body: formData,
-      })
-  
-      if (!response.ok) {
-        throw new Error("Failed to predict")
-      }
-  
-      const result = await response.json()
-  
-      console.log("🧠 Prediction:", result.prediction)
-      console.log("📈 Probabilities:", result.probabilities)
-  
-      // ✅ Fetch metrics from backend
-      const metricsRes = await fetch("http://127.0.0.1:5000/metrics")
-      const metricsData = await metricsRes.json()
-      console.log("📊 Metrics:", metricsData)
-  
-      toast({
-        title: `Prediction: ${result.prediction}`,
-        description: "Model processed the image. Check console for details.",
-      })
-  
-      // Optionally redirect or show result on same page
-      // router.push("/dashboard/results")
-  
+      const scan = await api.analyse(selectedFile, patientRef)
+      toast({ title: `Result: ${scan.prediction.label}`, description: `${(scan.prediction.confidence * 100).toFixed(1)}% confidence` })
+      router.push(`/dashboard/results?id=${scan.id}`)
     } catch (err) {
-      console.error("Upload Error:", err)
-      setError("Failed to upload image. Please try again.")
-    } finally {
+      setError(err instanceof Error ? err.message : "Analysis failed. Please try again.")
       setIsLoading(false)
     }
   }
-  
 
   const triggerFileInput = () => {
     fileInputRef.current?.click()
@@ -137,14 +106,8 @@ export default function UploadForm() {
 
         {preview ? (
           <div className="space-y-4 text-center">
-            <div className="relative h-64 w-full max-w-md overflow-hidden rounded-lg">
-              <Image
-                src={preview || "/placeholder.svg"}
-                alt="Retinal scan preview"
-                fill
-                style={{ objectFit: "contain" }}
-              />
-            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={preview} alt="OCT scan preview" className="mx-auto max-h-64 w-full max-w-md rounded-lg bg-black object-contain" />
             <div className="text-sm font-medium">{selectedFile?.name}</div>
             <Button type="button" variant="outline" size="sm" onClick={triggerFileInput}>
               Change Image
@@ -159,16 +122,22 @@ export default function UploadForm() {
         )}
       </div>
 
+      <div className="space-y-2">
+        <Label htmlFor="patientRef">Patient reference (optional)</Label>
+        <Input id="patientRef" value={patientRef} onChange={(e) => setPatientRef(e.target.value)}
+          placeholder="e.g. MRN-20431 — avoid names" maxLength={64} />
+      </div>
+
       <Button type="submit" className="w-full" disabled={!selectedFile || isLoading}>
         {isLoading ? (
           <>
             <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-            Processing...
+            Analysing…
           </>
         ) : (
           <>
             <Upload className="mr-2 h-4 w-4" />
-            Scan Image
+            Analyse scan
           </>
         )}
       </Button>
